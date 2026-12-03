@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f2d2e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Respira">
+<title>Respiración: apnea y sueño</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calmado, pocas palabras, mucho aire.
+   IDEA: un orbe que se llena y se vacía con la respiración; dos prácticas en una misma app.
+   PICTURE: círculo grande que crece al inspirar y un anillo que se vacía en la pausa.
+   COLOUR and TYPE: Apnea = agua profunda + aguamarina, coral en la apnea. Dormir = azul noche + lavanda, oro en la pausa. Figtree.
+   LAYOUT: pestañas arriba, título, orbe, estado y botones; ajustes plegados al final. */
+:root{color-scheme:light dark}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;transition:background-color .6s}
+/* paletas por modo */
+.p-apnea{--bg:light-dark(#dfeceb,#0b1f22);--ink:light-dark(#0f2d2e,#e2f0ee);--soft:light-dark(#4d6b6b,#9ab9b5);
+--card:light-dark(#f3f8f7,#122c30);--line:light-dark(#bcd3d0,#24464a);
+--a1:light-dark(#3fa596,#4fc0ae);--a2:light-dark(#1f6f73,#1c5c63);--hold:#e7735b}
+.p-sueno{color-scheme:dark;--bg:#0a0e1f;--ink:#e3e6f5;--soft:#9aa1c4;--card:#131a33;--line:#273257;
+--a1:#9db0ff;--a2:#3d4a8c;--hold:#d9b26b}
+body.p-apnea,body.p-sueno{background-color:var(--bg);color:var(--ink)}
+body.p-sueno{background:
+ radial-gradient(1px 1px at 12% 18%,#fff8 50%,transparent),radial-gradient(1px 1px at 78% 9%,#fff6 50%,transparent),
+ radial-gradient(1.5px 1.5px at 88% 36%,#fff5 50%,transparent),radial-gradient(1px 1px at 30% 62%,#fff4 50%,transparent),
+ radial-gradient(1px 1px at 64% 78%,#fff5 50%,transparent),radial-gradient(1.5px 1.5px at 8% 86%,#fff4 50%,transparent),
+ radial-gradient(1px 1px at 50% 30%,#fff3 50%,transparent),
+ radial-gradient(ellipse at 50% 0%,#1a2350,var(--bg) 70%) fixed}
+.wrap{max-width:560px;margin:0 auto;padding:clamp(16px,3vw,32px) 18px 40px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin:0 0 18px;transition:opacity 3s}
+.tabs button{border:0;background:transparent;min-height:46px;font-size:16px}
+.tabs button[aria-selected=true]{background:var(--a2);color:#fff}
+[hidden]{display:none!important}
+
+/* común a los dos */
+h1{font-size:26px;line-height:1.1;margin:0 0 4px;font-weight:700;text-wrap:balance}
+.sub{color:var(--soft);margin:0 0 14px;font-size:15px}
+.stage{position:relative;aspect-ratio:1;width:min(100%,420px);margin:0 auto}
+.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.orb{position:absolute;inset:12%;border-radius:50%;transform:scale(.55);transition:background .8s,filter 3s}
+.center{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.3)}
+.ph{font-size:20px;font-weight:700;line-height:1.15;max-width:12em;margin:0 auto}
+.num{font-size:clamp(48px,14vw,72px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.idle .center{color:var(--ink);text-shadow:none}
+.meta{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--soft);margin:14px 0 6px;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--a1)}
+.ctl{display:flex;gap:10px;margin:18px 0}
+button{font:inherit;font-weight:700;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 18px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--a1);outline-offset:2px}
+.go{flex:1;background:var(--a2)!important;border-color:var(--a2)!important;color:#fff!important;font-size:18px}
+.note{font-size:14px;color:var(--soft);margin:6px 0 18px}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 16px}
+summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+.presets button{min-height:44px;font-weight:500;font-size:15px;padding:0 14px}
+.presets button[aria-pressed=true]{border-color:var(--a1);box-shadow:inset 0 0 0 1px var(--a1)}
+label{font-size:14px;color:var(--soft);display:grid;gap:4px}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px}
+.chk input{width:22px;height:22px;min-height:22px;accent-color:var(--a1)}
+
+/* apnea */
+#apnea .orb{background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--a1) 55%,white),var(--a1) 45%,var(--a2));
+box-shadow:0 20px 50px -18px var(--a2),inset 0 -12px 30px -10px rgba(0,0,0,.25)}
+#apnea .orb.hold{background:radial-gradient(circle at 35% 30%,#f6b8a8,var(--hold) 50%,#a9452f)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin:0 0 6px}
+.seg button{border:0;background:transparent;min-height:44px;font-size:15px;padding:0 8px}
+.seg button[aria-pressed=true]{background:var(--a2);color:#fff}
+.mnote{font-size:14px;color:var(--soft);margin:0 0 14px;min-height:1.5em}
+#apnea .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;padding-bottom:14px}
+#apnea input[type=number]{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
+#apnea .chk,#apnea .sum{grid-column:1/-1}
+.sum{font-size:15px;color:var(--ink);margin:0}
+
+/* dormir */
+#sueno .orb{background:radial-gradient(circle at 35% 30%,#eef1ff,var(--a1) 40%,var(--a2));
+box-shadow:0 0 60px -10px color-mix(in srgb,var(--a1) 60%,transparent),inset 0 -14px 30px -10px rgba(0,0,0,.35)}
+#sueno .orb.hold{background:radial-gradient(circle at 35% 30%,#fbecc8,var(--hold) 50%,#8a6a2e)}
+#sueno .center{text-shadow:0 1px 10px rgba(0,0,30,.5)}
+#sueno .idle .center{text-shadow:none}
+.stages{display:flex;gap:4px;margin-top:6px}
+.stages span{flex:var(--w);font-size:12px;color:var(--soft);text-align:center;border-top:2px solid var(--line);padding-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stages span.on{color:var(--ink);border-color:var(--a1)}
+.pdesc{font-size:14px;color:var(--soft);margin:-6px 0 14px}
+#sueno .grid{display:grid;gap:14px;padding-bottom:16px}
+input[type=range]{width:100%;accent-color:var(--a1);min-height:32px}
+.fade{transition:opacity 3s}
+body.dim .fade,body.dim .tabs{opacity:.12}
+body.dim .fade:hover,body.dim .fade:focus-within,body.dim .tabs:hover{opacity:.8;transition:opacity .4s}
+body.dim #sueno .orb{filter:brightness(.7) saturate(.8)}
+@media(prefers-reduced-motion:reduce){.orb,.fade,.tabs,body{transition:none}}
+</style>
+</head>
+<body class="p-apnea">
+<div class="wrap">
+<div class="tabs" role="tablist" aria-label="Práctica">
+  <button type="button" role="tab" id="t-apnea" aria-controls="apnea" aria-selected="true">Apnea</button>
+  <button type="button" role="tab" id="t-sueno" aria-controls="sueno" aria-selected="false">Dormir</button>
+</div>
+
+<!-- ================= APNEA ================= -->
+<section id="apnea" role="tabpanel" aria-labelledby="t-apnea">
+<h1>Respiración con apnea</h1>
+<p class="sub" data-id="sub">Relajación · 7 min</p>
+<div class="seg" data-id="mode" role="group" aria-label="Modo de apnea">
+  <button type="button" data-m="full" aria-pressed="true">Pulmones llenos</button>
+  <button type="button" data-m="empty" aria-pressed="false">Pulmones vacíos</button>
+</div>
+<p class="mnote" data-id="mnote"></p>
+<div class="stage idle" data-id="stage">
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="47" fill="none" stroke="var(--line)" stroke-width="1.2"/>
+    <circle data-id="ring" cx="50" cy="50" r="47" fill="none" stroke="var(--hold)" stroke-width="2.4" stroke-linecap="round"
+      transform="rotate(-90 50 50)" stroke-dasharray="295.3" stroke-dashoffset="295.3"/>
+  </svg>
+  <div class="orb" data-id="orb"></div>
+  <div class="center" aria-live="polite"><div class="ph" data-id="ph">Pulsa empezar</div><div class="num" data-id="num"></div></div>
+</div>
+<div class="meta"><span data-id="cyc">Ciclo 0 de 0</span><span data-id="clock">0:00 / 0:00</span></div>
+<div class="bar"><i data-id="prog"></i></div>
+<div class="ctl">
+  <button class="go" data-id="go">Empezar</button>
+  <button data-id="reset">Reiniciar</button>
+</div>
+<p class="note">Siempre sentado o tumbado, nunca en el agua ni conduciendo. Si notas mareo o ganas fuertes de respirar, suelta el aire y respira normal.</p>
+<details>
+  <summary>Ajustes</summary>
+  <div class="presets" data-id="presets"></div>
+  <div class="grid">
+    <label>Inspirar (s)<input data-id="inh" type="number" min="2" max="10" step="1" inputmode="numeric"></label>
+    <label>Espirar (s)<input data-id="exh" type="number" min="2" max="12" step="1" inputmode="numeric"></label>
+    <label>Respiraciones por ciclo<input data-id="br" type="number" min="1" max="10" step="1" inputmode="numeric"></label>
+    <label>Apnea (s, 0 = sin apnea)<input data-id="hold" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
+    <label>Duración total (min)<input data-id="tot" type="number" min="1" max="30" step="1" inputmode="numeric"></label>
+    <span></span>
+    <label class="chk"><input data-id="snd" type="checkbox"> Sonido suave al cambiar de fase</label>
+    <p class="sum" data-id="sum"></p>
+  </div>
+</details>
+</section>
+
+<!-- ================= DORMIR ================= -->
+<section id="sueno" role="tabpanel" aria-labelledby="t-sueno" hidden>
+<div class="fade">
+<h1>Respiración para dormir</h1>
+<p class="sub" data-id="sub">Hacia el sueño · 10 min · cuencos tibetanos</p>
+</div>
+<div class="stage idle" data-id="stage">
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="47" fill="none" stroke="var(--line)" stroke-width="1.2"/>
+    <circle data-id="ring" cx="50" cy="50" r="47" fill="none" stroke="var(--hold)" stroke-width="2.4" stroke-linecap="round"
+      transform="rotate(-90 50 50)" stroke-dasharray="295.3" stroke-dashoffset="295.3"/>
+  </svg>
+  <div class="orb" data-id="orb"></div>
+  <div class="center" aria-live="polite"><div class="ph" data-id="ph">Túmbate y pulsa empezar</div><div class="num" data-id="num"></div></div>
+</div>
+<div class="fade">
+<div class="meta"><span data-id="blk">—</span><span data-id="clock">0:00 / 0:00</span></div>
+<div class="bar"><i data-id="prog"></i></div>
+<div class="stages" data-id="stages"></div>
+<div class="ctl">
+  <button class="go" data-id="go">Empezar</button>
+  <button data-id="reset">Reiniciar</button>
+</div>
+<p class="note">Usa auriculares o un altavoz a volumen bajo. En iPhone, quita el modo silencio para oír la música. Al terminar, la música se apaga sola poco a poco.</p>
+<details>
+  <summary>Ajustes</summary>
+  <div class="presets" data-id="presets"></div>
+  <p class="pdesc" data-id="pdesc"></p>
+  <div class="grid">
+    <label>Volumen de los cuencos y el fondo<input data-id="mvol" type="range" min="0" max="100" step="1"></label>
+    <label class="chk"><input data-id="wave" type="checkbox"> Sonido de ola que sigue la respiración (para hacerlo con los ojos cerrados)</label>
+    <label>Volumen de la ola<input data-id="wvol" type="range" min="0" max="100" step="1"></label>
+    <label class="chk"><input data-id="voice" type="checkbox"> Voz suave al empezar cada etapa (primeras respiraciones)</label>
+    <label class="chk"><input data-id="dim" type="checkbox"> Atenuar la pantalla durante la sesión</label>
+  </div>
+</details>
+</div>
+</section>
+</div>
+
+<script>
+/* ================= APNEA ================= */
+{
+const root=document.getElementById('apnea');
+const $=id=>root.querySelector(`[data-id="${id}"]`);
+const PRESETS=[
+  {n:'Relajación',inh:4,exh:6,br:4,hold:15,tot:7},
+  {n:'Tu versión original',inh:4,exh:4,br:4,hold:30,tot:7},
+  {n:'Solo respiración lenta',inh:4,exh:6,br:4,hold:0,tot:7}
+];
+let cfg={...PRESETS[0],snd:true,mode:'full'};
+const MNOTE={full:'Inspiras, retienes con los pulmones llenos y sueltas el aire por la boca.',
+  empty:'Sueltas el aire de forma natural, sin vaciar a la fuerza, y retienes. Es más intensa: empieza con apneas de 10–15 s.'};
+try{const s=JSON.parse(localStorage.getItem('apnea-cfg')||'null');if(s)cfg={...cfg,...s}}catch(e){}
+
+const LABEL={in:'Inspira por la nariz',hold:'Retén · pulmones llenos',holdE:'Retén · pulmones vacíos',out:'Espira despacio',mouth:'Suelta el aire por la boca',pre:'Suelta el aire por la boca, sin forzar'};
+let seq=[],T=0,cycles=0,cycLen=0;
+function build(){
+  const one=[];
+  for(let b=1;b<=cfg.br;b++){
+    one.push({k:'in',d:cfg.inh,b});
+    if(b===cfg.br&&cfg.hold>0&&cfg.mode==='empty'){one.push({k:'out',d:cfg.exh,b,pre:true});one.push({k:'hold',d:cfg.hold,b,empty:true})}
+    else if(b===cfg.br&&cfg.hold>0){one.push({k:'hold',d:cfg.hold,b});one.push({k:'out',d:cfg.exh,b,mouth:true})}
+    else one.push({k:'out',d:cfg.exh,b});
+  }
+  cycLen=one.reduce((a,p)=>a+p.d,0);
+  cycles=Math.max(1,Math.round(cfg.tot*60/cycLen));
+  seq=[];let t=0;
+  for(let c=1;c<=cycles;c++)for(const p of one){seq.push({...p,c,s:t});t+=p.d}
+  T=t;
+}
+const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function readForm(){
+  const v=(id,lo,hi,d)=>{const x=parseInt($(id).value,10);return isNaN(x)?d:Math.min(hi,Math.max(lo,x))};
+  cfg={inh:v('inh',2,10,4),exh:v('exh',2,12,6),br:v('br',1,10,4),hold:v('hold',0,60,15),tot:v('tot',1,30,7),snd:$('snd').checked,mode:cfg.mode};
+  save();refresh();
+}
+function fillForm(){$('inh').value=cfg.inh;$('exh').value=cfg.exh;$('br').value=cfg.br;$('hold').value=cfg.hold;$('tot').value=cfg.tot;$('snd').checked=cfg.snd}
+function save(){try{localStorage.setItem('apnea-cfg',JSON.stringify(cfg))}catch(e){}}
+function renderPresets(){
+  $('presets').innerHTML=PRESETS.map((p,i)=>{
+    const on=p.inh===cfg.inh&&p.exh===cfg.exh&&p.br===cfg.br&&p.hold===cfg.hold&&p.tot===cfg.tot;
+    return `<button type="button" data-i="${i}" aria-pressed="${on}">${p.n}</button>`}).join('');
+}
+function refresh(){
+  build();stop();renderPresets();
+  for(const b of $('mode').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.m===cfg.mode);
+  $('mnote').textContent=cfg.hold>0?MNOTE[cfg.mode]:'Sin apnea: solo respiración lenta.';
+  const h=cfg.hold>0?`, apnea de ${cfg.hold} s con pulmones ${cfg.mode==='empty'?'vacíos':'llenos'}`:', sin apnea';
+  $('sum').textContent=`Ciclo de ${fmt(cycLen)}: ${cfg.br} respiraciones (${cfg.inh} s + ${cfg.exh} s)${h}. ${cycles} ciclos ≈ ${fmt(T)}.`;
+  const pre=PRESETS.find(p=>p.inh===cfg.inh&&p.exh===cfg.exh&&p.br===cfg.br&&p.hold===cfg.hold&&p.tot===cfg.tot);
+  $('sub').textContent=(pre?pre.n:'Personalizado')+' · '+fmt(T)+' min'+(cfg.hold>0?(cfg.mode==='empty'?' · pulmones vacíos':' · pulmones llenos'):'');
+}
+let ac=null;
+function tone(f){
+  if(!cfg.snd)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+    o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(.18,t+.05);g.gain.exponentialRampToValueAtTime(.001,t+.9);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1);
+  }catch(e){}
+}
+const FREQ={in:523,hold:392,out:349};
+let running=false,acc=0,t0=0,raf=0,last=-1,lock=null;
+const ease=x=>.5-.5*Math.cos(Math.PI*x);
+const LO=.55,HI=1,RING=295.3;
+function frame(){
+  const el=acc+(running?(performance.now()-t0)/1000:0);
+  if(el>=T){finish();return}
+  let i=last<0?0:last;while(i<seq.length-1&&seq[i+1].s<=el)i++;
+  const p=seq[i],x=(el-p.s)/p.d;
+  if(i!==last){last=i;tone(FREQ[p.k]);
+    $('ph').textContent=p.pre?LABEL.pre:p.mouth?LABEL.mouth:p.empty?LABEL.holdE:LABEL[p.k];
+    $('orb').classList.toggle('hold',p.k==='hold');
+    $('cyc').textContent=`Ciclo ${p.c} de ${cycles} · respiración ${p.b}/${cfg.br}`;}
+  const sc=p.k==='in'?LO+(HI-LO)*ease(x):p.k==='hold'?(p.empty?LO:HI):HI-(HI-LO)*ease(x);
+  $('orb').style.transform=`scale(${sc.toFixed(4)})`;
+  $('ring').style.strokeDashoffset=p.k==='hold'?(RING*x).toFixed(1):RING;
+  $('num').textContent=Math.ceil(p.d-(el-p.s)-1e-6);
+  $('clock').textContent=fmt(el)+' / '+fmt(T);
+  $('prog').style.width=(el/T*100).toFixed(2)+'%';
+  if(running)raf=requestAnimationFrame(frame);
+}
+async function wake(on){
+  try{if(on&&'wakeLock' in navigator)lock=await navigator.wakeLock.request('screen');else if(!on&&lock){lock.release();lock=null}}catch(e){}
+}
+function start(){
+  if(acc>=T)acc=0;
+  running=true;t0=performance.now();last=-1;$('stage').classList.remove('idle');
+  $('go').textContent='Pausa';wake(true);
+  if(cfg.snd){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+  raf=requestAnimationFrame(frame);
+}
+function pause(){
+  if(!running)return;acc+=(performance.now()-t0)/1000;running=false;cancelAnimationFrame(raf);
+  $('go').textContent='Seguir';$('ph').textContent='En pausa';wake(false);
+}
+function stop(){
+  running=false;cancelAnimationFrame(raf);acc=0;last=-1;wake(false);
+  $('stage').classList.add('idle');$('orb').classList.remove('hold');
+  $('orb').style.transform=`scale(${LO})`;$('ring').style.strokeDashoffset=RING;
+  $('ph').textContent='Pulsa empezar';$('num').textContent='';$('go').textContent='Empezar';
+  $('cyc').textContent=`Ciclo 0 de ${cycles}`;$('clock').textContent='0:00 / '+fmt(T);$('prog').style.width='0';
+}
+function finish(){
+  running=false;cancelAnimationFrame(raf);acc=T;wake(false);tone(262);
+  $('stage').classList.add('idle');$('orb').classList.remove('hold');$('orb').style.transform=`scale(${LO})`;
+  $('ring').style.strokeDashoffset=RING;
+  $('ph').textContent='Hecho. Respira normal un momento';$('num').textContent='';
+  $('go').textContent='Repetir';$('clock').textContent=fmt(T)+' / '+fmt(T);$('prog').style.width='100%';
+}
+$('go').addEventListener('click',()=>running?pause():start());
+$('reset').addEventListener('click',stop);
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  cfg={...PRESETS[+b.dataset.i],snd:cfg.snd,mode:cfg.mode};fillForm();save();refresh()});
+$('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.m===cfg.mode)return;
+  cfg={...cfg,mode:b.dataset.m};save();refresh()});
+for(const id of ['inh','exh','br','hold','tot','snd'])$(id).addEventListener('change',readForm);
+root.addEventListener('leave',pause);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running&&!lock)wake(true)});
+fillForm();refresh();
+}
+
+/* ================= DORMIR ================= */
+{
+const root=document.getElementById('sueno');
+const $=id=>root.querySelector(`[data-id="${id}"]`);
+const PROGS=[
+  {n:'Hacia el sueño',d:'El ritmo se alarga poco a poco: primero 4-6, luego una pausa corta y al final 4-4-8 para dormir.',
+   blocks:[{t:'Llegar',inh:4,hold:0,exh:6,n:12},{t:'Soltar',inh:4,hold:2,exh:6,n:20},{t:'Dormir',inh:4,hold:4,exh:8,n:15}]},
+  {n:'4-7-8',d:'Un minuto de preparación y luego el clásico 4-7-8: inspira 4, retén 7 suave, suelta 8.',
+   blocks:[{t:'Preparar',inh:4,hold:0,exh:6,n:7},{t:'4-7-8',inh:4,hold:7,exh:8,n:28}]},
+  {n:'Lenta 5-5',d:'Respiración lenta y regular, 6 por minuto, sin pausas.',
+   blocks:[{t:'Respiración lenta',inh:5,hold:0,exh:5,n:60}]}
+];
+let cfg={p:0,mvol:55,wave:true,wvol:40,voice:false,dim:true};
+try{const s=JSON.parse(localStorage.getItem('sueno-cfg')||'null');if(s)cfg={...cfg,...s}}catch(e){}
+const save=()=>{try{localStorage.setItem('sueno-cfg',JSON.stringify(cfg))}catch(e){}};
+const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const LABEL={in:'Inspira por la nariz',hold:'Pausa suave',out:'Suelta el aire despacio'};
+let seq=[],T=0,prog=PROGS[0];
+function build(){
+  prog=PROGS[cfg.p]||PROGS[0];seq=[];let t=0;
+  prog.blocks.forEach((b,bi)=>{for(let j=1;j<=b.n;j++){
+    seq.push({k:'in',d:b.inh,s:t,bi,j});t+=b.inh;
+    if(b.hold){seq.push({k:'hold',d:b.hold,s:t,bi,j});t+=b.hold}
+    seq.push({k:'out',d:b.exh,s:t,bi,j});t+=b.exh;}});
+  T=t;
+}
+/* audio: cuencos tibetanos sintetizados */
+let ac=null,master,music,cue,waveG,waveF,endTimer=0;
+const BOWL=[196,220,261.63,293.66,329.63,392];
+function impulse(dur,dec){
+  const n=Math.floor(ac.sampleRate*dur),b=ac.createBuffer(2,n,ac.sampleRate);
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,dec)}
+  return b;
+}
+function initAudio(){
+  if(ac)return;
+  ac=new (window.AudioContext||window.webkitAudioContext)();
+  master=ac.createGain();master.gain.value=.9;master.connect(ac.destination);
+  const rev=ac.createConvolver();rev.buffer=impulse(5,2.2);
+  const rg=ac.createGain();rg.gain.value=.55;rev.connect(rg).connect(master);
+  music=ac.createGain();music.gain.value=0;music.connect(master);music.connect(rev);
+  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=600;lp.Q.value=.3;
+  const dg=ac.createGain();dg.gain.value=.5;lp.connect(dg).connect(music);
+  [[65.41,.32],[98,.16],[130.81,.12],[196,.035]].forEach(([f,a],i)=>{
+    for(const det of[-1.5,1.5]){
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.type=i===0?'triangle':'sine';o.frequency.value=f;o.detune.value=det*(i+1);
+      g.gain.value=a/2;
+      const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=.05+i*.03+Math.random()*.03;lg.gain.value=a/4;
+      l.connect(lg).connect(g.gain);l.start();
+      o.connect(g).connect(lp);o.start();
+    }});
+  const nb=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),nd=nb.getChannelData(0);
+  let lastN=0;for(let i=0;i<nd.length;i++){const w=Math.random()*2-1;lastN=(lastN+.02*w)/1.02;nd[i]=lastN*3.5}
+  const ns=ac.createBufferSource();ns.buffer=nb;ns.loop=true;
+  waveF=ac.createBiquadFilter();waveF.type='bandpass';waveF.frequency.value=400;waveF.Q.value=.7;
+  waveG=ac.createGain();waveG.gain.value=0;
+  cue=ac.createGain();cue.gain.value=cfg.wvol/100;
+  ns.connect(waveF).connect(waveG).connect(cue).connect(master);ns.start();
+}
+function bowl(f,vol=1,delay=0){
+  if(!ac)return;
+  const t=ac.currentTime+delay+.02;
+  [[1,1,16],[2.76,.42,10],[5.4,.16,6],[8.93,.06,3.5]].forEach(([r,a,dec])=>{
+    for(const beat of[-.7,.7]){
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.type='sine';o.frequency.value=f*r+beat*r;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09*a*vol,t+.015);
+      g.gain.exponentialRampToValueAtTime(.0001,t+dec);
+      o.connect(g).connect(music);o.start(t);o.stop(t+dec+.1);
+    }});
+}
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+function musicTo(v,secs){
+  if(!ac)return;const g=music.gain,t=ac.currentTime;
+  g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(v,t+secs);
+}
+const mlevel=()=>Math.pow(cfg.mvol/100,1.5)*1.1;
+function wave(p){
+  if(!ac)return;const g=waveG.gain,f=waveF.frequency,t=ac.currentTime;
+  g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);f.cancelScheduledValues(t);f.setValueAtTime(f.value,t);
+  if(!cfg.wave||!p){g.linearRampToValueAtTime(0,t+.5);return}
+  if(p.k==='in'){g.linearRampToValueAtTime(.32,t+p.d);f.linearRampToValueAtTime(1000,t+p.d)}
+  else if(p.k==='out'){g.linearRampToValueAtTime(.005,t+p.d*.95);f.linearRampToValueAtTime(320,t+p.d)}
+  else g.linearRampToValueAtTime(.06,t+1.5);
+}
+function say(txt){
+  if(!cfg.voice||!('speechSynthesis' in window))return;
+  try{const u=new SpeechSynthesisUtterance(txt);u.lang='es-ES';u.rate=.72;u.pitch=.85;u.volume=.55;
+    const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith('es'));if(v)u.voice=v;
+    speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+}
+const VOICE={in:'Inspira',hold:'Pausa',out:'Suelta'};
+let running=false,acc=0,t0=0,raf=0,last=-1,lock=null,nextBowl=0;
+const ease=x=>.5-.5*Math.cos(Math.PI*x);
+const LO=.55,HI=1,RING=295.3;
+function frame(){
+  const el=acc+(running?(performance.now()-t0)/1000:0);
+  if(el>=T){finish();return}
+  let i=last<0?0:last;while(i<seq.length-1&&seq[i+1].s<=el)i++;
+  const p=seq[i],x=(el-p.s)/p.d;
+  if(i!==last){
+    const blockChange=last>=0&&seq[last].bi!==p.bi;last=i;
+    $('ph').textContent=LABEL[p.k];
+    $('orb').classList.toggle('hold',p.k==='hold');
+    const b=prog.blocks[p.bi];
+    $('blk').textContent=b.t+(prog.blocks.length>1?` · etapa ${p.bi+1}/${prog.blocks.length}`:'');
+    [...$('stages').children].forEach((s,k)=>s.classList.toggle('on',k===p.bi));
+    wave(p);
+    if(blockChange){bowl(BOWL[2],1.1);bowl(BOWL[0]/2,.7,.05);nextBowl=el+20}
+    if(p.j<=3)say(VOICE[p.k]);
+  }
+  if(el>=nextBowl){bowl(rnd(BOWL),.55+Math.random()*.35);nextBowl=el+18+Math.random()*20}
+  const sc=p.k==='in'?LO+(HI-LO)*ease(x):p.k==='hold'?HI:HI-(HI-LO)*ease(x);
+  $('orb').style.transform=`scale(${sc.toFixed(4)})`;
+  $('ring').style.strokeDashoffset=p.k==='hold'?(RING*x).toFixed(1):RING;
+  $('num').textContent=Math.ceil(p.d-(el-p.s)-1e-6);
+  $('clock').textContent=fmt(el)+' / '+fmt(T);
+  $('prog').style.width=(el/T*100).toFixed(2)+'%';
+  if(running)raf=requestAnimationFrame(frame);
+}
+async function wake(on){
+  try{if(on&&'wakeLock' in navigator)lock=await navigator.wakeLock.request('screen');else if(!on&&lock){lock.release();lock=null}}catch(e){}
+}
+function start(){
+  if(acc>=T)acc=0;
+  initAudio();clearTimeout(endTimer);
+  try{ac.resume()}catch(e){}
+  musicTo(mlevel(),acc===0?6:2);
+  if(acc===0){bowl(BOWL[2],1.1);bowl(BOWL[0]/2,.8,.05);nextBowl=20;say('Cierra los ojos y respira conmigo')}
+  running=true;t0=performance.now();last=-1;$('stage').classList.remove('idle');
+  $('go').textContent='Pausa';wake(true);
+  document.body.classList.toggle('dim',cfg.dim);
+  raf=requestAnimationFrame(frame);
+}
+function quiet(){if(!ac)return;wave(null);musicTo(0,1.5);clearTimeout(endTimer);endTimer=setTimeout(()=>{if(!running&&ac)ac.suspend()},1700)}
+function pause(){
+  if(!running)return;acc+=(performance.now()-t0)/1000;running=false;cancelAnimationFrame(raf);
+  $('go').textContent='Seguir';$('ph').textContent='En pausa';$('num').textContent='';wake(false);
+  document.body.classList.remove('dim');quiet();
+}
+function stop(){
+  running=false;cancelAnimationFrame(raf);acc=0;last=-1;wake(false);
+  document.body.classList.remove('dim');quiet();
+  $('stage').classList.add('idle');$('orb').classList.remove('hold');
+  $('orb').style.transform=`scale(${LO})`;$('ring').style.strokeDashoffset=RING;
+  $('ph').textContent='Túmbate y pulsa empezar';$('num').textContent='';$('go').textContent='Empezar';
+  $('blk').textContent=prog.blocks.map(b=>b.t).join(' → ');
+  $('clock').textContent='0:00 / '+fmt(T);$('prog').style.width='0';
+  [...$('stages').children].forEach(s=>s.classList.remove('on'));
+}
+function finish(){
+  running=false;cancelAnimationFrame(raf);acc=T;wake(false);
+  document.body.classList.remove('dim');
+  wave(null);
+  bowl(BOWL[0],.9);bowl(BOWL[2],.7,4);bowl(BOWL[0]/2,.8,9);
+  musicTo(0,60);clearTimeout(endTimer);endTimer=setTimeout(()=>{if(!running&&ac)ac.suspend()},63000);
+  $('stage').classList.add('idle');$('orb').classList.remove('hold');$('orb').style.transform=`scale(${LO})`;
+  $('ring').style.strokeDashoffset=RING;
+  $('ph').textContent='Deja la respiración libre… y descansa';$('num').textContent='';
+  $('go').textContent='Repetir';$('clock').textContent=fmt(T)+' / '+fmt(T);$('prog').style.width='100%';
+}
+function refresh(){
+  build();stop();
+  $('presets').innerHTML=PROGS.map((p,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===cfg.p}">${p.n}</button>`).join('');
+  $('pdesc').textContent=prog.d;
+  $('sub').textContent=`${prog.n} · ${Math.round(T/60)} min · cuencos tibetanos`;
+  $('stages').innerHTML=prog.blocks.map(b=>{const d=b.n*(b.inh+b.hold+b.exh);
+    const r=b.hold?`${b.inh}-${b.hold}-${b.exh}`:`${b.inh}-${b.exh}`;
+    return `<span style="--w:${d}">${b.t} ${r}</span>`}).join('');
+  $('blk').textContent=prog.blocks.map(b=>b.t).join(' → ');
+}
+$('mvol').value=cfg.mvol;$('wvol').value=cfg.wvol;$('wave').checked=cfg.wave;$('voice').checked=cfg.voice;$('dim').checked=cfg.dim;
+$('go').addEventListener('click',()=>running?pause():start());
+$('reset').addEventListener('click',stop);
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cfg.p=+b.dataset.i;save();refresh()});
+$('mvol').addEventListener('input',()=>{cfg.mvol=+$('mvol').value;save();if(running)musicTo(mlevel(),.3)});
+$('wvol').addEventListener('input',()=>{cfg.wvol=+$('wvol').value;save();if(ac)cue.gain.setTargetAtTime(cfg.wvol/100,ac.currentTime,.1)});
+$('wave').addEventListener('change',()=>{cfg.wave=$('wave').checked;save();if(running&&last>=0)wave(seq[last])});
+$('voice').addEventListener('change',()=>{cfg.voice=$('voice').checked;save()});
+$('dim').addEventListener('change',()=>{cfg.dim=$('dim').checked;save();document.body.classList.toggle('dim',running&&cfg.dim)});
+root.addEventListener('leave',pause);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running&&!lock)wake(true)});
+if('speechSynthesis' in window)try{speechSynthesis.getVoices()}catch(e){}
+refresh();
+}
+
+/* ================= PESTAÑAS ================= */
+{
+const panes={apnea:document.getElementById('apnea'),sueno:document.getElementById('sueno')};
+const HASH={apnea:'apnea',sueno:'dormir'};
+function show(m,fromHash){
+  if(!panes[m])m='apnea';
+  for(const k in panes){
+    const on=k===m;
+    if(!on&&!panes[k].hidden)panes[k].dispatchEvent(new Event('leave'));
+    panes[k].hidden=!on;
+    document.getElementById('t-'+k).setAttribute('aria-selected',on);
+  }
+  document.body.className='p-'+m;
+  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=m==='sueno'?'#0a0e1f':'#0f2d2e';
+  try{localStorage.setItem('resp-tab',m)}catch(e){}
+  if(!fromHash&&location.hash!=='#'+HASH[m])try{history.replaceState(null,'','#'+HASH[m])}catch(e){location.hash=HASH[m]}
+}
+const fromHash=()=>location.hash==='#dormir'?'sueno':location.hash==='#apnea'?'apnea':null;
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.id.slice(2))});
+addEventListener('hashchange',()=>{const m=fromHash();if(m)show(m,true)});
+let first=fromHash();if(!first){try{first=localStorage.getItem('resp-tab')}catch(e){}}
+show(first||'apnea',true);
+}
+</script>
+<script>
+if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
